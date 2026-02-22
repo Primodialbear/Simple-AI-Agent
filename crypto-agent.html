@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crypto AI Agent - Trading & Analysis</title>
+    <script src="https://cdn.ethers.io/lib/ethers-5.7.2.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            color: #e0e0e0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: rgba(26, 31, 58, 0.9);
+            backdrop-filter: blur(10px);
+            padding: 1rem 2rem;
+            border-bottom: 1px solid rgba(99, 102, 241, 0.3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: bold;
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .wallet-section {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .network-badge {
+            padding: 0.5rem 1rem;
+            background: rgba(99, 102, 241, 0.2);
+            border-radius: 20px;
+            font-size: 0.9rem;
+            border: 1px solid rgba(99, 102, 241, 0.5);
+        }
+
+        .connect-btn {
+            padding: 0.7rem 1.5rem;
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .connect-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .connect-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 300px;
+            background: rgba(26, 31, 58, 0.6);
+            backdrop-filter: blur(10px);
+            padding: 1.5rem;
+            border-right: 1px solid rgba(99, 102, 241, 0.3);
+            overflow-y: auto;
+        }
+
+        .sidebar h3 {
+            margin-bottom: 1rem;
+            color: #6366f1;
+        }
+
+        .price-card {
+            background: rgba(99, 102, 241, 0.1);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            border: 1px solid rgba(99, 102, 241, 0.3);
+        }
+
+        .price-card h4 {
+            font-size: 0.9rem;
+            color: #a0a0a0;
+            margin-bottom: 0.5rem;
+        }
+
+        .price {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #10b981;
+        }
+
+        .price.negative {
+            color: #ef4444;
+        }
+
+        .change {
+            font-size: 0.9rem;
+            margin-top: 0.3rem;
+        }
+
+        .chat-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 2rem;
+            overflow: hidden;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            margin-bottom: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .message {
+            padding: 1rem;
+            border-radius: 12px;
+            max-width: 80%;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            align-self: flex-end;
+            color: white;
+        }
+
+        .message.agent {
+            background: rgba(99, 102, 241, 0.1);
+            align-self: flex-start;
+            border: 1px solid rgba(99, 102, 241, 0.3);
+        }
+
+        .message.system {
+            background: rgba(234, 179, 8, 0.1);
+            align-self: center;
+            border: 1px solid rgba(234, 179, 8, 0.3);
+            text-align: center;
+            font-size: 0.9rem;
+            max-width: 60%;
+        }
+
+        .typing-indicator {
+            display: none;
+            align-self: flex-start;
+            padding: 1rem;
+        }
+
+        .typing-indicator.active {
+            display: flex;
+            gap: 0.3rem;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            background: #6366f1;
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out;
+        }
+
+        .dot:nth-child(2) { animation-delay: 0.2s; }
+        .dot:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-10px); }
+        }
+
+        .input-container {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .quick-actions {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .quick-btn {
+            padding: 0.5rem 1rem;
+            background: rgba(99, 102, 241, 0.2);
+            border: 1px solid rgba(99, 102, 241, 0.5);
+            border-radius: 20px;
+            color: #e0e0e0;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+
+        .quick-btn:hover {
+            background: rgba(99, 102, 241, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .chat-input {
+            flex: 1;
+            padding: 1rem;
+            background: rgba(26, 31, 58, 0.6);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            border-radius: 8px;
+            color: #e0e0e0;
+            font-size: 1rem;
+            outline: none;
+        }
+
+        .chat-input:focus {
+            border-color: #6366f1;
+        }
+
+        .send-btn {
+            padding: 1rem 2rem;
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .send-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+        }
+
+        .send-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .alert {
+            position: fixed;
+            top: 5rem;
+            right: 2rem;
+            padding: 1rem 1.5rem;
+            background: rgba(239, 68, 68, 0.9);
+            border-radius: 8px;
+            color: white;
+            animation: slideInRight 0.3s ease-out;
+            z-index: 1000;
+        }
+
+        .alert.success {
+            background: rgba(16, 185, 129, 0.9);
+        }
+
+        @keyframes slideInRight {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                display: none;
+            }
+            
+            .message {
+                max-width: 90%;
+            }
+        }
+
+        .chain-data {
+            background: rgba(99, 102, 241, 0.05);
+            padding: 0.8rem;
+            border-radius: 6px;
+            margin-top: 0.5rem;
+            font-size: 0.9rem;
+            border-left: 3px solid #6366f1;
+        }
+
+        .token-info {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+
+        .token-stat {
+            font-size: 0.85rem;
+        }
+
+        .token-stat strong {
+            color: #6366f1;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">🤖 Crypto AI Agent</div>
+        <div class="wallet-section">
+            <div class="network-badge" id="networkBadge">Not Connected</div>
+            <button class="connect-btn" id="connectWallet">Connect Wallet</button>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <div class="sidebar">
+            <h3>📊 Market Overview</h3>
+            <div id="priceCards">
+                <div class="price-card">
+                    <h4>Ethereum (ETH)</h4>
+                    <div class="price" id="ethPrice">Loading...</div>
+                    <div class="change" id="ethChange">-</div>
+                </div>
+                <div class="price-card">
+                    <h4>Bitcoin (BTC)</h4>
+                    <div class="price" id="btcPrice">Loading...</div>
+                    <div class="change" id="btcChange">-</div>
+                </div>
+                <div class="price-card">
+                    <h4>Base Network</h4>
+                    <div class="price" id="baseGas">Gas: Loading...</div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 2rem;">⚡ Quick Actions</h3>
+            <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                <button class="quick-btn" onclick="quickAnalysis('ETH')">Analyze ETH</button>
+                <button class="quick-btn" onclick="quickAnalysis('BTC')">Analyze BTC</button>
+                <button class="quick-btn" onclick="quickAction('gas')">Check Gas Fees</button>
+                <button class="quick-btn" onclick="quickAction('trending')">Trending Tokens</button>
+            </div>
+        </div>
+
+        <div class="chat-container">
+            <div class="quick-actions">
+                <button class="quick-btn" onclick="askQuestion('What is the current market sentiment?')">Market Sentiment</button>
+                <button class="quick-btn" onclick="askQuestion('Analyze my wallet')">Analyze Wallet</button>
+                <button class="quick-btn" onclick="askQuestion('Best trading opportunities today?')">Trading Opportunities</button>
+                <button class="quick-btn" onclick="askQuestion('Explain DeFi on Base')">DeFi on Base</button>
+            </div>
+
+            <div class="chat-messages" id="chatMessages">
+                <div class="message agent">
+                    👋 Hello! I'm your Crypto AI Agent specialized in trading and blockchain analysis.
+                    <br><br>
+                    I can help you with:
+                    <br>• Real-time crypto price analysis
+                    <br>• On-chain data from Base & Ethereum
+                    <br>• Trading strategies and market insights
+                    <br>• Wallet analysis and portfolio tracking
+                    <br><br>
+                    Connect your wallet to get started with personalized analysis!
+                </div>
+            </div>
+
+            <div class="typing-indicator" id="typingIndicator">
+                <div class="dot"></div>
+                <div class="dot"></div>
+                <div class="dot"></div>
+            </div>
+
+            <div class="input-container">
+                <input 
+                    type="text" 
+                    class="chat-input" 
+                    id="chatInput" 
+                    placeholder="Ask me anything about crypto, trading, or blockchain..."
+                    onkeypress="handleKeyPress(event)"
+                >
+                <button class="send-btn" id="sendBtn" onclick="sendMessage()">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global state
+        let walletAddress = null;
+        let provider = null;
+        let isProcessing = false;
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            initializePrices();
+            setInterval(updatePrices, 30000); // Update every 30s
+        });
+
+        // Wallet Connection
+        async function connectWallet() {
+            const btn = document.getElementById('connectWallet');
+            
+            if (typeof window.ethereum === 'undefined') {
+                showAlert('Please install MetaMask to use this feature!', 'error');
+                return;
+            }
+
+            try {
+                btn.disabled = true;
+                btn.textContent = 'Connecting...';
+
+                const accounts = await window.ethereum.request({ 
+                    method: 'eth_requestAccounts' 
+                });
+                
+                walletAddress = accounts[0];
+                provider = new ethers.providers.Web3Provider(window.ethereum);
+                
+                const network = await provider.getNetwork();
+                
+                btn.textContent = `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`;
+                document.getElementById('networkBadge').textContent = network.name === 'homestead' ? 'Ethereum' : network.name;
+                
+                addMessage('system', `✅ Wallet connected: ${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`);
+                showAlert('Wallet connected successfully!', 'success');
+                
+                // Get wallet balance
+                const balance = await provider.getBalance(walletAddress);
+                const ethBalance = ethers.utils.formatEther(balance);
+                addMessage('agent', `Your wallet balance: ${parseFloat(ethBalance).toFixed(4)} ETH`);
+                
+            } catch (error) {
+                console.error('Wallet connection error:', error);
+                showAlert('Failed to connect wallet', 'error');
+                btn.textContent = 'Connect Wallet';
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // Price data functions
+        async function initializePrices() {
+            try {
+                // Simulated price data (in production, use real API like CoinGecko)
+                const prices = await fetchCryptoPrices();
+                updatePriceDisplay(prices);
+            } catch (error) {
+                console.error('Error fetching prices:', error);
+            }
+        }
+
+        async function fetchCryptoPrices() {
+            // Simulated data - replace with real API in production
+            return {
+                eth: { price: 2847.32, change: 2.45 },
+                btc: { price: 51234.56, change: -1.23 },
+                gasPrice: '15 gwei'
+            };
+        }
+
+        function updatePriceDisplay(prices) {
+            document.getElementById('ethPrice').textContent = `$${prices.eth.price.toLocaleString()}`;
+            document.getElementById('ethChange').textContent = `${prices.eth.change > 0 ? '+' : ''}${prices.eth.change}%`;
+            document.getElementById('ethChange').style.color = prices.eth.change > 0 ? '#10b981' : '#ef4444';
+            
+            document.getElementById('btcPrice').textContent = `$${prices.btc.price.toLocaleString()}`;
+            document.getElementById('btcChange').textContent = `${prices.btc.change > 0 ? '+' : ''}${prices.btc.change}%`;
+            document.getElementById('btcChange').style.color = prices.btc.change > 0 ? '#10b981' : '#ef4444';
+            
+            document.getElementById('baseGas').textContent = `Gas: ${prices.gasPrice}`;
+        }
+
+        async function updatePrices() {
+            const prices = await fetchCryptoPrices();
+            updatePriceDisplay(prices);
+        }
+
+        // Chat functions
+        function addMessage(type, content) {
+            const messagesContainer = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            messageDiv.innerHTML = content;
+            messagesContainer.appendChild(messageDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        function showTyping(show) {
+            const indicator = document.getElementById('typingIndicator');
+            indicator.className = show ? 'typing-indicator active' : 'typing-indicator';
+            if (show) {
+                const messagesContainer = document.getElementById('chatMessages');
+                messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            }
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const message = input.value.trim();
+            
+            if (!message || isProcessing) return;
+            
+            isProcessing = true;
+            const sendBtn = document.getElementById('sendBtn');
+            sendBtn.disabled = true;
+            
+            addMessage('user', message);
+            input.value = '';
+            
+            showTyping(true);
+            
+            try {
+                const response = await processAIQuery(message);
+                showTyping(false);
+                addMessage('agent', response);
+            } catch (error) {
+                showTyping(false);
+                addMessage('agent', '❌ Sorry, I encountered an error processing your request. Please try again.');
+                console.error('AI processing error:', error);
+            } finally {
+                isProcessing = false;
+                sendBtn.disabled = false;
+            }
+        }
+
+        async function processAIQuery(query) {
+            // Simulate AI processing with Claude API
+            // In production, this would call your backend that uses Claude API
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            
+            const lowerQuery = query.toLowerCase();
+            
+            // Wallet analysis
+            if ((lowerQuery.includes('wallet') || lowerQuery.includes('portfolio')) && walletAddress) {
+                return await analyzeWallet();
+            }
+            
+            // Price analysis
+            if (lowerQuery.includes('eth') || lowerQuery.includes('ethereum')) {
+                return generateETHAnalysis();
+            }
+            
+            if (lowerQuery.includes('btc') || lowerQuery.includes('bitcoin')) {
+                return generateBTCAnalysis();
+            }
+            
+            // Gas fees
+            if (lowerQuery.includes('gas')) {
+                return generateGasAnalysis();
+            }
+            
+            // Market sentiment
+            if (lowerQuery.includes('sentiment') || lowerQuery.includes('market')) {
+                return generateMarketSentiment();
+            }
+            
+            // DeFi
+            if (lowerQuery.includes('defi') || lowerQuery.includes('base')) {
+                return generateDeFiAnalysis();
+            }
+            
+            // Trading opportunities
+            if (lowerQuery.includes('trading') || lowerQuery.includes('opportunity')) {
+                return generateTradingOpportunities();
+            }
+            
+            // Generic response
+            return `I understand you're asking about: "${query}"
+            
+            <br><br>Based on current market conditions and on-chain data:
+            <br><br>
+            📊 The crypto market is showing moderate volatility today. Ethereum is trading around $2,847 with healthy trading volume across major DEXs on Base.
+            <br><br>
+            💡 For more specific analysis, you can ask me about:
+            <br>• Specific token analysis (ETH, BTC, etc.)
+            <br>• Your wallet portfolio (connect wallet first)
+            <br>• Gas optimization strategies
+            <br>• DeFi opportunities on Base
+            <br>• Trading strategies for current market
+            <br><br>
+            What would you like to explore?`;
+        }
+
+        async function analyzeWallet() {
+            if (!walletAddress || !provider) {
+                return '❌ Please connect your wallet first to analyze your portfolio.';
+            }
+            
+            const balance = await provider.getBalance(walletAddress);
+            const ethBalance = ethers.utils.formatEther(balance);
+            const ethPrice = 2847.32; // From our price data
+            const usdValue = (parseFloat(ethBalance) * ethPrice).toFixed(2);
+            
+            return `📊 <strong>Wallet Analysis for ${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}</strong>
+            
+            <div class="chain-data">
+            <div class="token-info">
+                <div class="token-stat"><strong>ETH Balance:</strong> ${parseFloat(ethBalance).toFixed(6)} ETH</div>
+                <div class="token-stat"><strong>USD Value:</strong> $${parseFloat(usdValue).toLocaleString()}</div>
+                <div class="token-stat"><strong>Network:</strong> ${(await provider.getNetwork()).name}</div>
+                <div class="token-stat"><strong>Status:</strong> <span style="color: #10b981;">✓ Active</span></div>
+            </div>
+            </div>
+            
+            <br><strong>💡 Insights:</strong>
+            <br>• Your portfolio shows ${parseFloat(ethBalance) > 1 ? 'strong' : 'moderate'} ETH holdings
+            <br>• Consider diversifying into Base ecosystem tokens
+            <br>• Current gas prices are optimal for transactions
+            <br>• ${parseFloat(ethBalance) > 0.5 ? 'You have sufficient ETH for DeFi activities' : 'Consider adding more ETH for DeFi participation'}
+            
+            <br><br><strong>📈 Recommendations:</strong>
+            <br>• Monitor gas fees for optimal transaction timing
+            <br>• Explore yield farming opportunities on Base
+            <br>• Set up price alerts for better entry points`;
+        }
+
+        function generateETHAnalysis() {
+            return `📊 <strong>Ethereum (ETH) Analysis</strong>
+            
+            <div class="chain-data">
+            <strong>Current Price:</strong> $2,847.32 (+2.45%)
+            <br><strong>24h Volume:</strong> $18.7B
+            <br><strong>Market Cap:</strong> $342.1B
+            <br><strong>Network Activity:</strong> High
+            </div>
+            
+            <br><strong>🔍 Technical Analysis:</strong>
+            <br>• <strong>Trend:</strong> Bullish momentum building
+            <br>• <strong>Support:</strong> $2,720 (strong)
+            <br>• <strong>Resistance:</strong> $2,950
+            <br>• <strong>RSI:</strong> 58 (neutral territory)
+            
+            <br><br><strong>⛓️ On-Chain Metrics:</strong>
+            <br>• Active addresses up 12% this week
+            <br>• Exchange outflows indicating accumulation
+            <br>• Base L2 activity increasing (good for ETH)
+            <br>• Gas usage at healthy levels
+            
+            <br><br><strong>💡 Trading Insight:</strong>
+            <br>ETH is showing strength with solid fundamentals. The recent Base ecosystem growth is positive for ETH long-term. Consider DCA strategy if bullish on medium-term outlook.`;
+        }
+
+        function generateBTCAnalysis() {
+            return `📊 <strong>Bitcoin (BTC) Analysis</strong>
+            
+            <div class="chain-data">
+            <strong>Current Price:</strong> $51,234.56 (-1.23%)
+            <br><strong>24h Volume:</strong> $31.2B
+            <br><strong>Market Cap:</strong> $1.01T
+            <br><strong>Dominance:</strong> 54.2%
+            </div>
+            
+            <br><strong>🔍 Technical Analysis:</strong>
+            <br>• <strong>Trend:</strong> Consolidating after recent rally
+            <br>• <strong>Support:</strong> $49,800 (critical level)
+            <br>• <strong>Resistance:</strong> $52,500
+            <br>• <strong>RSI:</strong> 52 (neutral)
+            
+            <br><br><strong>📈 Market Context:</strong>
+            <br>• Minor pullback is healthy after strong gains
+            <br>• Institutional interest remains strong
+            <br>• Correlation with traditional markets decreasing
+            <br>• Hashrate at all-time highs (network security)
+            
+            <br><br><strong>💡 Trading Insight:</strong>
+            <br>Current dip presents potential accumulation opportunity for long-term holders. Watch $49,800 support level closely.`;
+        }
+
+        function generateGasAnalysis() {
+            return `⛽ <strong>Gas Fee Analysis</strong>
+            
+            <div class="chain-data">
+            <strong>Ethereum Mainnet:</strong> 35 gwei (Medium)
+            <br><strong>Base L2:</strong> 0.001 gwei (Very Low)
+            <br><strong>Optimal Time:</strong> Next 2-4 hours
+            </div>
+            
+            <br><strong>💡 Recommendations:</strong>
+            <br>• <strong>Base Network:</strong> Excellent for transactions right now
+            <br>• <strong>Ethereum:</strong> Wait for gas to drop below 25 gwei if not urgent
+            <br>• <strong>Best Time:</strong> Weekends typically 30-40% cheaper
+            
+            <br><br><strong>💸 Cost Comparison (USD):</strong>
+            <br>• Simple transfer on Base: ~$0.01
+            <br>• Simple transfer on Ethereum: ~$2.50
+            <br>• DEX swap on Base: ~$0.05
+            <br>• DEX swap on Ethereum: ~$8.00
+            
+            <br><br><strong>🎯 Strategy:</strong>
+            <br>For most DeFi activities, using Base L2 will save you significant fees while maintaining Ethereum security.`;
+        }
+
+        function generateMarketSentiment() {
+            return `📊 <strong>Current Market Sentiment Analysis</strong>
+            
+            <div class="chain-data">
+            <strong>Overall Sentiment:</strong> <span style="color: #10b981;">Cautiously Bullish</span>
+            <br><strong>Fear & Greed Index:</strong> 62 (Greed)
+            <br><strong>Market Phase:</strong> Accumulation/Early Bull
+            </div>
+            
+            <br><strong>🔍 Key Indicators:</strong>
+            <br>• <strong>Social Volume:</strong> Increasing (bullish signal)
+            <br>• <strong>Whale Activity:</strong> Accumulating on dips
+            <br>• <strong>Exchange Flows:</strong> Net outflows (bullish)
+            <br>• <strong>DeFi TVL:</strong> Growing steadily
+            
+            <br><br><strong>🌐 Macro Context:</strong>
+            <br>• Base ecosystem adoption accelerating
+            <br>• Layer 2 solutions gaining traction
+            <br>• Institutional interest in crypto infra
+            <br>• Regulatory clarity improving in key markets
+            
+            <br><br><strong>💡 Market Outlook:</strong>
+            <br>The market is showing healthy signs with solid fundamentals. Base L2 activity surge is particularly noteworthy. Risk-on sentiment prevailing but stay vigilant for sudden reversals.
+            
+            <br><br><strong>⚠️ Risk Factors to Monitor:</strong>
+            <br>• Macroeconomic data releases
+            <br>• Major token unlocks
+            <br>• Regulatory announcements`;
+        }
+
+        function generateDeFiAnalysis() {
+            return `🔷 <strong>DeFi on Base Network Analysis</strong>
+            
+            <div class="chain-data">
+            <strong>Total Value Locked:</strong> $2.4B (+18% this month)
+            <br><strong>Daily Transactions:</strong> 1.2M+
+            <br><strong>Top Protocol:</strong> Uniswap, Aerodrome
+            <br><strong>Average Gas:</strong> <$0.01 per transaction
+            </div>
+            
+            <br><strong>🚀 Why Base is Booming:</strong>
+            <br>• Ultra-low fees (99% cheaper than Ethereum L1)
+            <br>• Coinbase backing = institutional trust
+            <br>• Fast transaction finality
+            <br>• EVM compatible = easy migration
+            <br>• Growing ecosystem of native projects
+            
+            <br><br><strong>💎 Top Opportunities:</strong>
+            <br><strong>1. Yield Farming:</strong>
+            <br>   • Aerodrome: 15-30% APR on stable pairs
+            <br>   • Moonwell: 8-12% on ETH lending
+            
+            <br><br><strong>2. Liquidity Provision:</strong>
+            <br>   • Uniswap V3: Concentrated liquidity positions
+            <br>   • BaseSwap: Native DEX with governance token
+            
+            <br><br><strong>3. Upcoming Projects:</strong>
+            <br>   • New lending protocols launching
+            <br>   • Gaming projects building on Base
+            <br>   • Social tokens ecosystem expanding
+            
+            <br><br><strong>⚠️ Risk Management:</strong>
+            <br>• Start with established protocols (Uniswap, Aave forks)
+            <br>• Diversify across multiple strategies
+            <br>• Keep emergency funds on Ethereum L1
+            <br>• Always verify contract addresses`;
+        }
+
+        function generateTradingOpportunities() {
+            return `📈 <strong>Current Trading Opportunities</strong>
+            
+            <div class="chain-data">
+            <strong>Market Phase:</strong> Accumulation/Early Uptrend
+            <br><strong>Volatility:</strong> Moderate
+            <br><strong>Best Timeframe:</strong> Short to Medium term
+            </div>
+            
+            <br><strong>🎯 High Conviction Plays:</strong>
+            
+            <br><br><strong>1. ETH Long Position</strong>
+            <br>• <strong>Entry:</strong> $2,800-2,850
+            <br>• <strong>Target:</strong> $3,100-3,200
+            <br>• <strong>Stop Loss:</strong> $2,700
+            <br>• <strong>Rationale:</strong> Base ecosystem growth driving ETH demand
+            
+            <br><br><strong>2. Base Ecosystem Tokens</strong>
+            <br>• Look for projects with:
+            <br>  - Real product/market fit
+            <br>  - Growing user base
+            <br>  - Backed by reputable VCs
+            <br>• <strong>Strategy:</strong> DCA into top 3-5 projects
+            
+            <br><br><strong>3. Arbitrage on Base</strong>
+            <br>• <strong>Opportunity:</strong> Price discrepancies between DEXs
+            <br>• <strong>Pairs:</strong> ETH/USDC, major stablecoins
+            <br>• <strong>Risk:</strong> Low (with proper execution)
+            <br>• <strong>Tools:</strong> Use DEX aggregators
+            
+            <br><br><strong>💡 Risk Management Tips:</strong>
+            <br>• Never invest more than 5% in single position
+            <br>• Always use stop losses
+            <br>• Take profits incrementally (25/25/25/25)
+            <br>• Keep 30% in stablecoins for opportunities
+            <br>• Review positions weekly
+            
+            <br><br><strong>⚠️ Important Notes:</strong>
+            <br>• These are analysis insights, not financial advice
+            <br>• Always DYOR (Do Your Own Research)
+            <br>• Market conditions change rapidly
+            <br>• Only risk what you can afford to lose`;
+        }
+
+        // Quick action functions
+        function quickAnalysis(crypto) {
+            document.getElementById('chatInput').value = `Analyze ${crypto} for me`;
+            sendMessage();
+        }
+
+        function quickAction(action) {
+            const queries = {
+                'gas': 'What are the current gas fees?',
+                'trending': 'What are the trending tokens on Base?'
+            };
+            document.getElementById('chatInput').value = queries[action];
+            sendMessage();
+        }
+
+        function askQuestion(question) {
+            document.getElementById('chatInput').value = question;
+            sendMessage();
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        }
+
+        // Alert system
+        function showAlert(message, type) {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert ${type}`;
+            alertDiv.textContent = message;
+            document.body.appendChild(alertDiv);
+            
+            setTimeout(() => {
+                alertDiv.remove();
+            }, 3000);
+        }
+
+        // Event listeners
+        document.getElementById('connectWallet').addEventListener('click', connectWallet);
+        
+        // Listen for account changes
+        if (window.ethereum) {
+            window.ethereum.on('accountsChanged', (accounts) => {
+                if (accounts.length === 0) {
+                    walletAddress = null;
+                    document.getElementById('connectWallet').textContent = 'Connect Wallet';
+                    document.getElementById('networkBadge').textContent = 'Not Connected';
+                    addMessage('system', '⚠️ Wallet disconnected');
+                } else {
+                    walletAddress = accounts[0];
+                    document.getElementById('connectWallet').textContent = 
+                        `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`;
+                    addMessage('system', `🔄 Account changed to ${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`);
+                }
+            });
+            
+            window.ethereum.on('chainChanged', () => {
+                window.location.reload();
+            });
+        }
+    </script>
+</body>
+</html>
